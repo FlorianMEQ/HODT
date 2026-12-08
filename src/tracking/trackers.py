@@ -18,6 +18,8 @@ class AdvectedIoUTracker:
     splits (whose centroids jump) stay candidates. Unmatched tracks that
     overlap a taken object are recorded as merges, unmatched objects
     overlapping a matched track as splits.
+
+    Every tracked object receives a ``track_id`` key.
     """
 
     def __init__(
@@ -172,6 +174,7 @@ class AdvectedIoUTracker:
         st = self._set_state(tid, it, time_index, current_ts, it["u"], it["v"])
         if self.feature_fn is not None:
             st["feat_ema"] = self.feat_ema_alpha * st["feat_ema"] + (1.0 - self.feat_ema_alpha) * it["feat"]
+        it["obj"]["track_id"] = tid
         track = self._all_tracks[tid]
         track["history"].append(it["obj"])
         track["end_time"] = time_value
@@ -181,6 +184,7 @@ class AdvectedIoUTracker:
         tid = f"{self.track_prefix}_{self._counter:04d}"
         wind = self._active.get(parent_tid, it)
 
+        it["obj"]["track_id"] = tid
         track = {"track_id": tid, "start_time": time_value, "end_time": time_value, "history": [it["obj"]]}
         if parent_tid:
             track["parent_id"] = parent_tid

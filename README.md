@@ -65,6 +65,12 @@ core_0002 12:00 -> 12:35 [{'type': 'absorbed', 'time': '12:15', 'from': 'core_00
 core_0003 12:00 -> 12:35 []
 ```
 
+# Hodt : Tracking and Hierarchy
+
+!À compléter !!
+
+![tracking animation](./docs/mcs_updraft_cc_animation.gif)
+![convective core 3d](./docs/cc_3d_animation.gif)
 ## Documentation
 
 | Page | Read it to |

@@ -5,7 +5,9 @@ from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 from dataclasses import replace
 from typing import Any, Dict, List, Optional, Sequence
 
+from .detection import vertical_selection
 from .level import DetectionContext, TrackingLevel
+from .objects import DetectedObject, FieldSource, Levels, ObjectList, Results, TimeStep
 
 
 def _detect_level(level, context, parents):
@@ -38,13 +40,23 @@ def _detect_step(levels, dataset, time_index, time_value, timestamp_s, metadata)
     return {"time_index": time_index, "time": time_value, "timestamp_s": timestamp_s, "levels": level_results}
 
 
+def _vertical_selection(dataset, params):
+    try:
+        return vertical_selection(dataset, params or {})
+    except (AttributeError, TypeError, KeyError):  # not an xarray dataset, or custom params
+        return (params or {}).get("vertical_dim", "level"), None
+
+
 class HierarchicalTrackingEngine:
     """Runs N hierarchical detection levels, then tracks each level in chronological order."""
 
     def __init__(self, levels: List[TrackingLevel]):
         self.levels = levels
         self._validate_levels()
-        self.results_by_time = []
+        self._child_levels = {
+            level.name: [child.name for child in levels if child.parent_name == level.name] for level in levels
+        }
+        self.results_by_time = Results()
 
     def _validate_levels(self):
         names = {level.name for level in self.levels}
@@ -61,15 +73,41 @@ class HierarchicalTrackingEngine:
 
     def reset(self):
         """Forget previous results and tracker states."""
-        self.results_by_time = []
+        self.results_by_time = Results()
         for level in self.levels:
             reset = getattr(level.tracker, "reset", None)
             if callable(reset):
                 reset()
 
+    def _wrap(self, step, dataset):
+        """Turn the detector dicts of one step into DetectedObject / ObjectList / TimeStep, linked parent <-> children."""
+        cache = {}
+        by_level = {}
+        levels = Levels()
+        for level in self.levels:
+            dim, z_index = _vertical_selection(dataset, level.params)
+            source = FieldSource(dataset, dim, z_index, cache)
+            parents = by_level.get(level.parent_name, {})
+            objects = ObjectList(name=level.name)
+            index = {}
+            for raw in step["levels"].get(level.name, []):
+                obj = DetectedObject(raw, source=source, child_levels=self._child_levels[level.name])
+                parent = parents.get(obj.get("parent_object_id"))
+                if parent is not None:
+                    obj.parent = parent
+                    parent.children[level.name].append(obj)
+                index[obj.get("object_id")] = obj
+                objects.append(obj)
+            by_level[level.name] = index
+            levels[level.name] = objects
+        wrapped = TimeStep({**step, "levels": levels})
+        wrapped._field_cache = cache
+        return wrapped
+
     def detect_time_step(self, dataset, time_index: int, time_value=None, timestamp_s=None, metadata=None):
         label = str(time_index if time_value is None else time_value)
-        return _detect_step(self.levels, dataset, time_index, label, timestamp_s, metadata)
+        step = _detect_step(self.levels, dataset, time_index, label, timestamp_s, metadata)
+        return self._wrap(step, dataset)
 
     def _track(self, step):
         for level in self.levels:
@@ -94,6 +132,7 @@ class HierarchicalTrackingEngine:
     ):
         """Detect all timesteps (optionally in parallel), then track them in order.
 
+        Returns :class:`Results` (a list of :class:`TimeStep`).
         ``executor="process"`` requires picklable datasets, detectors and rules.
         """
         if reset:
@@ -123,12 +162,20 @@ class HierarchicalTrackingEngine:
                 futures = [pool.submit(_detect_step, levels, datasets[i], i, label, ts, metadata) for i, label, ts in jobs]
                 steps = [f.result() for f in futures]
 
-        for step in steps:
-            self._track(step)
+        for (i, _, _), step in zip(jobs, steps):
+            self._track(self._wrap(step, datasets[i]))
         return self.results_by_time
 
     def finalize_tracks(self):
-        return {level.name: level.finalize_tracks() for level in self.levels}
+        out = {}
+        for level in self.levels:
+            tracks = level.finalize_tracks()
+            for track in tracks.values():
+                history = track.get("history") if isinstance(track, dict) else None
+                if isinstance(history, list) and not isinstance(history, ObjectList):
+                    track["history"] = ObjectList(history, level.name)
+            out[level.name] = tracks
+        return out
 
     def run_and_track(
         self,

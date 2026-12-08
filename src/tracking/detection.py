@@ -40,16 +40,33 @@ def _cache(context, name):
     return context.metadata.setdefault(name, {})
 
 
+def vertical_selection(dataset, rule):
+    """Vertical dimension and dataset level indices kept by :func:`detect_objects` for ``rule``.
+
+    The ``z`` column of an object's ``indices_3d`` indexes into these levels, not into
+    the full dataset: the dataset level of voxel ``z`` is ``indices[z]``.
+    Returns ``(dim, None)`` when the dataset has no such coordinate.
+    """
+    dim = rule.get("vertical_dim", "level")
+    if dim not in dataset.coords:
+        return dim, None
+    lo, hi = rule.get("min_alt_km"), rule.get("max_alt_km")
+    coords = np.asarray(dataset.coords[dim].values, dtype=float)
+    return dim, z_indices_between(
+        coords,
+        -np.inf if lo is None else lo * 1000.0,
+        np.inf if hi is None else hi * 1000.0,
+    )
+
+
 def _vertical_indices(context, rule):
     key = (rule.get("vertical_dim", "level"), rule.get("min_alt_km"), rule.get("max_alt_km"))
     cache = _cache(context, "_vertical_cache")
     if key not in cache:
-        coords = np.asarray(context.dataset.coords[key[0]].values, dtype=float)
-        cache[key] = z_indices_between(
-            coords,
-            -np.inf if key[1] is None else key[1] * 1000.0,
-            np.inf if key[2] is None else key[2] * 1000.0,
-        )
+        dim, indices = vertical_selection(context.dataset, rule)
+        if indices is None:
+            raise KeyError(f"Vertical coordinate '{dim}' is not in the dataset")
+        cache[key] = indices
     return cache[key]
 
 
