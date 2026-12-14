@@ -36,7 +36,7 @@ def convective_rules(params):
         },
         "convective_object": {
             **grid,
-            "conditions": [{"variables": wt, "op": ">", "value": p.get("w_thresh", 1.0)}, hydro],
+            "conditions": [{"variables": wt, "op": ">", "value": p.get("w_thresh", 1.0)}],
             "connectivity": 26,
             "min_voxels": p.get("uc_min_voxels", 5),
             "min_width_px": p.get("uc_min_width_px", 5),
