@@ -185,7 +185,8 @@ class AdvectedIoUTracker:
         wind = self._active.get(parent_tid, it)
 
         it["obj"]["track_id"] = tid
-        track = {"track_id": tid, "start_time": time_value, "end_time": time_value, "history": [it["obj"]]}
+        track = {"track_id": tid, "start_time": time_value, "end_time": time_value, "history": [it["obj"]],
+                 "start_timestamp_s": current_ts, "end_timestamp_s": current_ts}
         if parent_tid:
             track["parent_id"] = parent_tid
         self._all_tracks[tid] = track
