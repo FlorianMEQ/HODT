@@ -2,7 +2,7 @@ from .detection import detect_objects, vertical_selection
 from .engine import HierarchicalTrackingEngine
 from .level import DetectionContext, TrackingLevel
 from .objects import DetectedObject, FieldValues, ObjectList, Results, TimeStep
-from .trackers import AdvectedIoUTracker, make_track_filter
+from .trackers import AdvectedIoUTracker
 
 __all__ = [
     "AdvectedIoUTracker",
@@ -15,6 +15,5 @@ __all__ = [
     "TimeStep",
     "TrackingLevel",
     "detect_objects",
-    "make_track_filter",
     "vertical_selection",
 ]
