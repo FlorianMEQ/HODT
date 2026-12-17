@@ -166,16 +166,65 @@ class HierarchicalTrackingEngine:
             self._track(self._wrap(step, datasets[i]))
         return self.results_by_time
 
-    def finalize_tracks(self):
-        out = {}
-        for level in self.levels:
-            tracks = level.finalize_tracks()
+     def finalize_tracks(self):
+        out = {level.name: level.finalize_tracks() for level in self.levels}
+        self._drop_rejected(out)
+        for name, tracks in out.items():
             for track in tracks.values():
                 history = track.get("history") if isinstance(track, dict) else None
                 if isinstance(history, list) and not isinstance(history, ObjectList):
-                    track["history"] = ObjectList(history, level.name)
-            out[level.name] = tracks
+                    track["history"] = ObjectList(history, name)
         return out
+
+    def _drop_rejected(self, out):
+        """Remove from the results the objects of the tracks rejected by a track filter, with their
+        descendants (a child always has a parent), and cut the removed objects out of the tracks."""
+        kept = {}
+        for level in self.levels:
+            if getattr(level.tracker, "track_filter", False):
+                kept[level.name] = {
+                    i for track in out[level.name].values() for obj in track["history"]
+                    for i in (obj.get("object_id"), *obj.get("object_id_extra", ()))
+                }
+        if not kept:
+            return
+        removed, stamps = set(), {}
+        for step in self.results_by_time:
+            stamps[step["time"]] = step["timestamp_s"]
+            alive = set()
+            for level in self.levels:
+                objects = step["levels"][level.name]
+                keep = [o for o in objects
+                        if (level.name not in kept or o.get("object_id") in kept[level.name])
+                        and (level.parent_name is None or o.get("parent_object_id") in alive)]
+                if len(keep) < len(objects):
+                    ids = {id(o) for o in keep}
+                    removed.update(o.get("object_id") for o in objects if id(o) not in ids)
+                    objects[:] = keep
+                alive.update(o.get("object_id") for o in keep)
+            for objects in step["levels"].values():  # links parent -> children of the wrapped objects
+                for obj in objects:
+                    for children in getattr(obj, "children", {}).values():
+                        children[:] = [c for c in children if c.get("object_id") in alive]
+        for level in self.levels:
+            if level.name in kept:
+                continue
+            tracks = out[level.name]
+            for tid in list(tracks):
+                track = tracks[tid]
+                history = [h for h in track["history"] if h.get("object_id") not in removed]
+                if len(history) == len(track["history"]):
+                    continue
+                if not history:
+                    del tracks[tid]
+                    continue
+                track["history"] = history
+                track["start_time"], track["end_time"] = history[0].get("time_value"), history[-1].get("time_value")
+                if "start_timestamp_s" in track:
+                    track["start_timestamp_s"] = stamps.get(track["start_time"])
+                    track["end_timestamp_s"] = stamps.get(track["end_time"])
+                    track["duration_minutes"] = (track["end_timestamp_s"] - track["start_timestamp_s"]) / 60.0
+            _prune_links(tracks)
 
     def run_and_track(
         self,
