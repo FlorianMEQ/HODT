@@ -20,6 +20,16 @@ class AdvectedIoUTracker:
     overlapping a matched track as splits.
 
     Every tracked object receives a ``track_id`` key.
+
+    Optional, applied by ``finalize`` in this order:
+    - transient fragments: a track born from a split, observed during at most ``max_fragment_span_s``
+      and that merges back into the track it split from, is fused with it; ``fuse_fn(a, b)`` returns
+      the object merging ``a`` (track) and ``b`` (fragment) observed at the same time;
+    - track filter: with ``track_filter=True``, a track is kept only if each of ``track_conditions``
+      is met at least once along the track and if it lasts at least ``min_duration_minutes`` (first
+      to last observation). The conditions have the format of the detection rules and test the
+      descriptors of the objects, e.g. ``{"variables": "area_km2", "op": ">=", "value": 1e4}``.
+      The engine then removes the objects of the rejected tracks, and their descendants.
     """
 
     def __init__(
