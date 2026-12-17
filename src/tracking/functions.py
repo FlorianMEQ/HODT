@@ -222,8 +222,9 @@ def recursive_watershed_segmentation(
         markers, n_markers = merge_stacked_seeds(markers, grid, xy_radius=stacked_seeds_xy_radius)
         if n_markers <= 1:
             return leaf
-
-    segmentation = watershed(-grid, markers, mask=mask)
+    # Full (26) connectivity: with scikit-image's default (6, faces only), points linked to the rest
+    # only by an edge or a corner are reached by no seed and dropped (~1-2 % of the voxels of cores).
+    segmentation = watershed(-grid, markers, mask=mask, connectivity=get_structure_3d(26))
     seg_values = segmentation[local]
     unique_labels = np.unique(seg_values[seg_values > 0])
     if unique_labels.size <= 1:
