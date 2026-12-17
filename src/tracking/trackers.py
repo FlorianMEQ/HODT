@@ -44,10 +44,15 @@ class AdvectedIoUTracker:
         steering_fields=("u_steering", "v_steering"),
         max_speed_ms=None,
         detect_splits_merges=True,
+        max_fragment_span_s=None,
+        fuse_fn=None,
+        track_filter=False,
+        track_conditions=(),
+        min_duration_minutes=None,
     ):
         if feature_fn is not None and feature_weights is None:
             raise ValueError("feature_weights is required when feature_fn is provided")
-
+            
         self.track_prefix = track_prefix
         self.index_key = index_key
         self.min_score = float(min_score)
@@ -71,6 +76,13 @@ class AdvectedIoUTracker:
         self.steering_fields = steering_fields
         self.max_speed_ms = max_speed_ms
         self.detect_splits_merges = bool(detect_splits_merges)
+        if max_fragment_span_s is not None and fuse_fn is None:
+            raise ValueError("max_fragment_span_s requires fuse_fn")
+        self.max_fragment_span_s = max_fragment_span_s
+        self.fuse_fn = fuse_fn
+        self.track_filter = bool(track_filter)
+        self.track_conditions = list(track_conditions)
+        self.min_duration_minutes = min_duration_minutes
         self.reset()
 
     def reset(self):
