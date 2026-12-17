@@ -252,4 +252,76 @@ class AdvectedIoUTracker:
             del self._active[tid]
 
     def finalize(self):
+         if self.max_fragment_span_s is not None:
+            self._collapse_transient_fragments()
+        for tr in self._all_tracks.values():
+            tr["duration_minutes"] = (tr["end_timestamp_s"] - tr["start_timestamp_s"]) / 60.0
+        if self.track_filter:
+            self._check_conditions()
+            self._all_tracks = {tid: tr for tid, tr in self._all_tracks.items() if self._keep_track(tr)}
+            _prune_links(self._all_tracks)
         return self._all_tracks
+
+    def _collapse_transient_fragments(self):
+        tracks = self._all_tracks
+        to_collapse = []
+        for tid, tr in tracks.items():
+            origin = tr.get("parent_id")
+            if origin not in tracks or tr["end_timestamp_s"] - tr["start_timestamp_s"] > self.max_fragment_span_s:
+                continue
+            merges = [e for e in tr.get("events", ()) if e["type"] == "merge"]
+            if len(merges) == 1 and merges[0].get("into") == origin:
+                to_collapse.append((tid, origin))
+        for tid, origin in to_collapse:
+            frag, org = tracks[tid], tracks[origin]
+            for obj in frag["history"]:
+                for i, h in enumerate(org["history"]):
+                    if h.get("time_value") == obj.get("time_value"):
+                        fused = self.fuse_fn(h, obj)
+                        fused["object_id_extra"] = [*h.get("object_id_extra", ()), obj.get("object_id"),
+                                                    *obj.get("object_id_extra", ())]
+                        org["history"][i] = fused
+                        break
+            org["events"] = [e for e in org.get("events", ())
+                             if not (e["type"] == "split" and e.get("child_id") == tid)
+                             and not (e["type"] == "absorbed" and e.get("from") == tid)]
+            org["events"].append({"type": "transient_fragment", "time": frag["start_time"], "fragment_id": tid})
+            del tracks[tid]
+
+    @staticmethod
+    def _names(condition):
+        names = condition["variables"]
+        return [names] if isinstance(names, str) else list(names)
+
+    def _check_conditions(self):
+        known = {key for tr in self._all_tracks.values() for obj in tr["history"] for key in obj}
+        for condition in self.track_conditions:
+            missing = [n for n in self._names(condition) if n not in known]
+            if missing and self._all_tracks:
+                raise KeyError(f"{self.track_prefix}: track condition on unknown descriptor(s) {missing}")
+
+    def _keep_track(self, track):
+        """Each condition met at least once along the track, and the minimum duration reached."""
+        if self.min_duration_minutes is not None and track["duration_minutes"] < self.min_duration_minutes:
+            return False
+        for condition in self.track_conditions:
+            names, op = self._names(condition), _OPS[condition["op"]]
+            if not any(
+                all(obj.get(n) is not None for n in names) and op(sum(obj[n] for n in names), condition["value"])
+                for obj in track["history"]
+            ):
+                return False
+        return True
+
+
+_OPS = {">=": np.greater_equal, "<=": np.less_equal, ">": np.greater, "<": np.less}
+
+
+def _prune_links(tracks):
+    """Drop the events and parent_id links that point to a track absent from ``tracks``."""
+    other = {"merge": "into", "absorbed": "from", "split": "child_id"}
+    for tr in tracks.values():
+        if "events" in tr:
+            tr["events"] = [e for e in tr["events"] if e["type"] not in other or e.get(other[e["type"]]) in tracks]
+        if tr.get("parent_id") is not None and tr["parent_id"] not in tracks:
+            tr["parent_id"] = None
