@@ -178,6 +178,7 @@ class AdvectedIoUTracker:
         track = self._all_tracks[tid]
         track["history"].append(it["obj"])
         track["end_time"] = time_value
+        track["end_timestamp_s"] = current_ts
 
     def _start_track(self, it, parent_tid, time_index, time_value, current_ts):
         self._counter += 1
