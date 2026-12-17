@@ -276,7 +276,7 @@ class AdvectedIoUTracker:
             del self._active[tid]
 
     def finalize(self):
-         if self.max_fragment_span_s is not None:
+        if self.max_fragment_span_s is not None:
             self._collapse_transient_fragments()
         for tr in self._all_tracks.values():
             tr["duration_minutes"] = (tr["end_timestamp_s"] - tr["start_timestamp_s"]) / 60.0
