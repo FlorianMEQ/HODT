@@ -8,7 +8,7 @@ from typing import Any, Dict, List, Optional, Sequence
 from .detection import vertical_selection
 from .level import DetectionContext, TrackingLevel
 from .objects import DetectedObject, FieldSource, Levels, ObjectList, Results, TimeStep
-
+from .trackers import _prune_links
 
 def _detect_level(level, context, parents):
     objects = []
