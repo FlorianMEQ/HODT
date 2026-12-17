@@ -166,7 +166,7 @@ class HierarchicalTrackingEngine:
             self._track(self._wrap(step, datasets[i]))
         return self.results_by_time
 
-     def finalize_tracks(self):
+    def finalize_tracks(self):
         out = {level.name: level.finalize_tracks() for level in self.levels}
         self._drop_rejected(out)
         for name, tracks in out.items():
