@@ -44,17 +44,17 @@ Objects are the connected components of the mask. Optional keys cut them along t
 A level joins a name, a detector, a rule, a parent and, optionally, a tracker:
 
 ```python
-from src.tracking import AdvectedIoUTracker, HierarchicalTrackingEngine, TrackingLevel, detect_objects
+from src.tracking import TrackerType, HODTEngine, DetectionType, detect_objects
 
 levels = [
-    TrackingLevel("mcs", detect_objects, parent_name=None, params=rules["mcs"],
-                  tracker=AdvectedIoUTracker("mcs", index_key="indices_2d", patience=4, max_speed_ms=30.0)),
-    TrackingLevel("convective_object", detect_objects, parent_name="mcs", params=rules["convective_object"],
-                  tracker=AdvectedIoUTracker("co", patience=2)),
-    TrackingLevel("core", detect_objects, parent_name="convective_object", params=rules["core"],
-                  tracker=AdvectedIoUTracker("core", patience=1)),
+    DetectionType("mcs", detect_objects, parent_name=None, params=rules["mcs"],
+                  tracker=TrackerType("mcs", index_key="indices_2d", patience=4, max_speed_ms=30.0)),
+    DetectionType("convective_object", detect_objects, parent_name="mcs", params=rules["convective_object"],
+                  tracker=TrackerType("co", patience=2)),
+    DetectionType("core", detect_objects, parent_name="convective_object", params=rules["core"],
+                  tracker=TrackerType("core", patience=1)),
 ]
-engine = HierarchicalTrackingEngine(levels)
+engine = HODTEngine(levels)
 ```
 
 - A **root** level (`parent_name=None`) is searched once, over the whole domain.

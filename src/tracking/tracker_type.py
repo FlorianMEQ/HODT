@@ -8,7 +8,7 @@ from .functions import advect_indices, iou_from_sets, pack_indices
 DEFAULT_STEP_SECONDS = 30.0
 
 
-class AdvectedIoUTracker:
+class TrackerType:
     """Track objects across timesteps with advected IoU and Hungarian assignment.
 
     Each active track is advected by its steering wind, then scored against the

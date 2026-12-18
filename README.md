@@ -25,7 +25,7 @@ From the example in `examples/` :
 
 ```python
 from examples.synthetic_data import make_frames
-from src.tracking import AdvectedIoUTracker, HierarchicalTrackingEngine, TrackingLevel, detect_objects
+from src.tracking import TrackerType, HODTEngine, DetectionType, detect_objects
 
 frames, times, seconds = make_frames(8)
 
@@ -49,11 +49,11 @@ rules = {
 }
 
 levels = [
-    TrackingLevel("cloud", detect_objects, parent_name=None, params=rules["cloud"], tracker=AdvectedIoUTracker("cloud")),
-    TrackingLevel("core", detect_objects, parent_name="cloud", params=rules["core"], tracker=AdvectedIoUTracker("core")),
+    DetectionType("cloud", detect_objects, parent_name=None, params=rules["cloud"], tracker=TrackerType("cloud")),
+    DetectionType("core", detect_objects, parent_name="cloud", params=rules["core"], tracker=TrackerType("core")),
 ]
 
-out = HierarchicalTrackingEngine(levels).run_and_track(frames, time_values=times, timestamps_s=seconds)
+out = HODTEngine(levels).run_and_track(frames, time_values=times, timestamps_s=seconds)
 
 for tid, track in out["tracks_by_level"]["core"].items():
     print(tid, track["start_time"], "->", track["end_time"], track.get("events", []))

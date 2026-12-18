@@ -13,11 +13,11 @@ class DetectionContext:
     metadata: Dict[str, Any] = field(default_factory=dict)
 
 
-DetectorFn = Callable[[DetectionContext, Optional[Dict[str, Any]], "TrackingLevel"], List[Dict[str, Any]]]
+DetectorFn = Callable[[DetectionContext, Optional[Dict[str, Any]], "DetectionType"], List[Dict[str, Any]]]
 
 
 @dataclass
-class TrackingLevel:
+class DetectionType:
     name: str
     detector: DetectorFn
     parent_name: Optional[str] = None

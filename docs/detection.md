@@ -92,7 +92,7 @@ Indices are global grid indices (not relative to the parent). The `z` index refe
 
 ## Writing your own detector
 
-`TrackingLevel.detector` can be any callable `(context, parent_object, level) -> list[dict]`. To be tracked, each object needs the index key read by its tracker (`indices_3d` or `indices_2d`); everything else is free. `context.dataset` is the timestep's dataset, `level.params` the rule.
+`DetectionType.detector` can be any callable `(context, parent_object, level) -> list[dict]`. To be tracked, each object needs the index key read by its tracker (`indices_3d` or `indices_2d`); everything else is free. `context.dataset` is the timestep's dataset, `level.params` the rule.
 
 ```python
 def largest_only(context, parent_object, level):

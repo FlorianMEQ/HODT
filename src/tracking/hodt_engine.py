@@ -6,9 +6,9 @@ from dataclasses import replace
 from typing import Any, Dict, List, Optional, Sequence
 
 from .detection import vertical_selection
-from .level import DetectionContext, TrackingLevel
+from .detection_type import DetectionContext, DetectionType
 from .objects import DetectedObject, FieldSource, Levels, ObjectList, Results, TimeStep
-from .trackers import _prune_links
+from .tracker_type import _prune_links
 
 def _detect_level(level, context, parents):
     objects = []
@@ -47,10 +47,10 @@ def _vertical_selection(dataset, params):
         return (params or {}).get("vertical_dim", "level"), None
 
 
-class HierarchicalTrackingEngine:
+class HODTEngine:
     """Runs N hierarchical detection levels, then tracks each level in chronological order."""
 
-    def __init__(self, levels: List[TrackingLevel]):
+    def __init__(self, levels: List[DetectionType]):
         self.levels = levels
         self._validate_levels()
         self._child_levels = {
